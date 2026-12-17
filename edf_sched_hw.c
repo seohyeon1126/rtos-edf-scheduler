@@ -1,7 +1,4 @@
-/* 시스템 소프트웨어 과제: 소형 선점형 RTOS 스케줄러 (RISC-V, DE10-Lite) - EDF 버전
- *
- * [과제 3] Rate Monotonic(주기 비교)을 EDF(절대 deadline 비교)로 바꿨다.
- *   바꾼 곳: tcb_t, higher_prio(), release_tasks(), create_task(), main()의 태스크 집합
+/* 시스템 소프트웨어 과제: 소형 선점형 RTOS 스케줄러 (RISC-V, DE10-Lite)
  *
  * 실행 방법
  *   1. https://cpulator.01xz.net/?sys=rv32-de10-lite 를 연다.
@@ -55,7 +52,7 @@ typedef struct {
     int pending;
     unsigned int sp;
     unsigned int miss;
-    /* [과제 3] EDF: 지금 하는 일의 절대 deadline (틱 번호) = release된 틱 + 주기 */
+    /* [과제 3] EDF: 여기를 수정 */
     unsigned int deadline;
 } tcb_t;
 
@@ -238,11 +235,9 @@ void log_line(const char *pre, int n, const char *post, int m)
 /* ===== 여기부터는 모두 이해해야 한다 ===== */
 static int higher_prio(int a, int b)
 {
-    /* [과제 3] EDF: deadline이 더 가까운(작은) 태스크가 우선.
-     * 뺄셈 결과를 int로 보면 tick 값이 한 바퀴 돌아도(wrap) 비교가 맞다. */
+    /* [과제 3] EDF: 여기를 수정 */
     int diff = (int)(tcb[a].deadline - tcb[b].deadline);
     if (diff != 0) return diff < 0;
-    /* deadline이 같으면 지금 실행 중인 태스크를 그대로 둔다 (쓸데없는 선점 방지) */
     if (tcb[a].state == T_RUNNING) return 1;
     if (tcb[b].state == T_RUNNING) return 0;
     if (tcb[a].period != tcb[b].period) return tcb[a].period < tcb[b].period;
@@ -251,7 +246,7 @@ static int higher_prio(int a, int b)
 
 static void release_tasks(void)
 {
-    /* [과제 3] EDF: release될 때마다 새 deadline = 지금 틱 + 주기 */
+    /* [과제 3] EDF: 여기를 수정 */
     for (int id = 1; id <= num_task; id++) {
         tcb_t *t = &tcb[id];
         if (t->state == T_NONE || tick_count % t->period != 0) continue;
@@ -406,7 +401,7 @@ int create_task(void (*func)(int, unsigned int), unsigned int period_ticks, unsi
     t->pending = 0;
     t->state  = T_READY;
     t->miss   = 0;
-    /* [과제 3] EDF: 모든 태스크는 틱 0에 release되므로 첫 deadline = 0 + 주기 */
+    /* [과제 3] EDF: 여기를 수정 */
     t->deadline = period_ticks;
 
     unsigned int *frame = (unsigned int *)&stacks[id - 1][STACK_SIZE] - FRAME_WORDS;
@@ -453,15 +448,13 @@ int main(void)
     put_str("RTOS SCHEDULER\n");
     put_str("TICK_PERIOD = ");      put_dec(TICK_PERIOD);       put_str(" counts\n");
 
-#define TASK_SET 1   /* 1: 과제 2의 집합 A, 2: U가 1에 가까운 비배수 집합 */
+#define TASK_SET 1
 #if TASK_SET == 1
-    /* 집합 A: RM에서는 틱 35에 태스크 4가 miss. U = 0.25 + 0.20 + 0.1667 + 0.1714 = 0.7881 */
     create_task(task_body, 20, TICK_PERIOD * 5);
     create_task(task_body, 25, TICK_PERIOD * 5);
     create_task(task_body, 30, TICK_PERIOD * 5);
     create_task(task_body, 35, TICK_PERIOD * 6);
 #else
-    /* 비배수 집합: U = 0.3333 + 0.25 + 0.20 + 0.20 = 0.9833 (RM에서는 틱 15에 miss) */
     create_task(task_body, 6,  TICK_PERIOD * 2);
     create_task(task_body, 8,  TICK_PERIOD * 2);
     create_task(task_body, 10, TICK_PERIOD * 2);
